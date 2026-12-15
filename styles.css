@@ -1,0 +1,767 @@
+/* ==========================================================================
+   Google Account (GM3 + M3 Expressive) Menu Press & Concurrent Ripple Demo
+   Extracted & faithfully reconstructed from Google 계정.html
+   ========================================================================== */
+
+:root {
+  /* Speed multiplier for Slow-Motion Inspector (1 = normal, 4 = 0.25x speed) */
+  --demo-speed: 1;
+
+  /* GM3 System Colors (Light — exact values from Google 계정.html) */
+  --gm3-sys-color-surface: #ffffff;
+  --gm3-sys-color-surface-bright: #ffffff;
+  --gm3-sys-color-surface-container: #f0f4f9;
+  --gm3-sys-color-surface-container-low: #f8fafd;
+  --gm3-sys-color-surface-tint: #6991d6;
+  --gm3-sys-color-on-surface: #1f1f1f;
+  --gm3-sys-color-on-surface-variant: #444746;
+  --gm3-sys-color-secondary: #00639b;
+  --gm3-sys-color-secondary-container: #c2e7ff;
+  --gm3-sys-color-on-secondary-container: #001d35;
+  --gm3-sys-color-outline-variant: #c4c7c5;
+
+  /* Identity Common Domain Tokens */
+  --identity-page-background: #f0f4f9;
+  --identity-surface-bright: var(--gm3-sys-color-surface-bright);
+  --identity-on-surface: var(--gm3-sys-color-on-surface);
+  --identity-on-surface-variant: var(--gm3-sys-color-on-surface-variant);
+  --identity-secondary-container: var(--gm3-sys-color-secondary-container);
+  --identity-on-secondary-container: #004a77;
+  --identity-state-hover-colorbase: var(--gm3-sys-color-surface-tint);
+  --identity-state-hover-opacity: 0.16;
+  --identity-state-press-colorbase: var(--gm3-sys-color-on-surface);
+  --identity-state-press-opacity: 0.08;
+  --identity-state-focus-bg: rgb(215, 221, 231);
+
+  /* GM3 Navigation Rail Tokens (.iTrypd override) */
+  --gm3-nav-container-width: 96px;
+  --gm3-nav-expanded-min-width: 248px;
+  --gm3-nav-expanded-max-width: 280px;
+  --gm3-nav-icon-size: 24px;
+  --gm3-nav-active-indicator-color: var(--identity-surface-bright);
+  --gm3-nav-active-indicator-height: 32px;
+  --gm3-nav-horizontal-indicator-height: 48px;
+  --gm3-nav-pressed-shape-radius: 9999px;
+  --gm3-nav-shape-transition-duration: 0s;
+
+  /* Expressive Spring Easing from Google 계정.html */
+  --gm3-spring-overshoot: cubic-bezier(0.27, 1.06, 0.18, 1);
+  --gm3-emphasized-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --gm3-standard-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme="dark"] {
+  --gm3-sys-color-surface: #131314;
+  --gm3-sys-color-surface-bright: #28292c;
+  --gm3-sys-color-surface-container: #1e1f20;
+  --gm3-sys-color-surface-container-low: #1b1c1d;
+  --gm3-sys-color-surface-tint: #d1e1ff;
+  --gm3-sys-color-on-surface: #e3e3e3;
+  --gm3-sys-color-on-surface-variant: #c4c7c5;
+  --gm3-sys-color-secondary: #7fcfff;
+  --gm3-sys-color-secondary-container: #004a77;
+  --gm3-sys-color-on-secondary-container: #c2e7ff;
+  --gm3-sys-color-outline-variant: #444746;
+
+  --identity-page-background: #131314;
+  --identity-on-secondary-container: #c2e7ff;
+  --identity-state-focus-bg: rgb(92, 95, 101);
+  --gm3-nav-active-indicator-color: var(--gm3-sys-color-secondary-container);
+}
+
+/* Optional M3 Expressive Pressed Shape Morphing mode */
+[data-shape-morph="on"] {
+  --gm3-nav-pressed-shape-radius: 12px;
+  --gm3-nav-shape-transition-duration: calc(200ms * var(--demo-speed));
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--identity-page-background);
+  color: var(--identity-on-surface);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+/* ==========================================================================
+   1. GM3 2-Layer Ripple & State Layer (.gm3-ripple  <--  .UTNHae)
+      - ::before = Hover State Layer (.is-hovered  <--  .J58z0d)
+      - ::after  = Radial Press Ripple (.is-pressed <--  .Biaggc)
+      - Lazy creation via [data-gm3-ripple-activated] + @starting-style
+   ========================================================================== */
+
+.gm3-ripple {
+  border-radius: inherit;
+  outline: none;
+  overflow: hidden;
+  transition: border-radius var(--gm3-ripple-radius-duration, 0s) linear;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gm3-ripple,
+.gm3-ripple::before,
+.gm3-ripple::after {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gm3-ripple::before,
+.gm3-ripple::after {
+  border-radius: inherit;
+  opacity: 0;
+}
+
+/* Lazy pseudo-element creation: untouched items allocate 0 pseudo-elements */
+:is(.gm3-ripple:where([data-gm3-ripple-activated]), .gm3-ripple.is-hovered, .gm3-ripple.is-pressed)::before,
+:is(.gm3-ripple:where([data-gm3-ripple-activated]), .gm3-ripple.is-hovered, .gm3-ripple.is-pressed)::after {
+  content: "";
+}
+
+/* Ensure smooth transition on the VERY FIRST frame after content: "" appears */
+@supports (opacity: 0) {
+  @starting-style {
+    :is(.gm3-ripple:where([data-gm3-ripple-activated]), .gm3-ripple.is-hovered, .gm3-ripple.is-pressed)::before,
+    :is(.gm3-ripple:where([data-gm3-ripple-activated]), .gm3-ripple.is-hovered, .gm3-ripple.is-pressed)::after {
+      opacity: 0 !important;
+    }
+  }
+}
+
+/* Layer 1: Hover State Layer (75ms linear) */
+.gm3-ripple::before {
+  background-color: var(--ripple-hover-color, transparent);
+  transition: opacity calc(75ms * var(--demo-speed)) linear;
+}
+
+.gm3-ripple.is-hovered::before {
+  opacity: var(--ripple-hover-opacity, 0.08);
+}
+
+/* Layer 2: Radial Press Ripple (Press 105ms, Release 250ms linear) */
+.gm3-ripple::after {
+  background: radial-gradient(
+    closest-side,
+    var(--ripple-press-color, transparent) max(100% - 70px, 65%),
+    transparent 100%
+  );
+  transform-origin: center center;
+  transition: opacity calc(250ms * var(--demo-speed)) linear;
+}
+
+.gm3-ripple.is-pressed::after {
+  transition-duration: calc(105ms * var(--demo-speed));
+  opacity: var(--ripple-press-opacity, 0.1);
+}
+
+@media (forced-colors: active) {
+  .gm3-ripple {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   2. GM3 Focus Ring Outward Elastic Pulse (.gm3-focus-ring  <--  .XjoK4b)
+   ========================================================================== */
+
+.gm3-focus-ring {
+  display: var(--focus-ring-display, none);
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  inset: -2px;
+  border-radius: calc(var(--focus-ring-radius, 24px) + 2px);
+  box-shadow: 0 0 0 3px var(--gm3-sys-color-secondary);
+  outline: 3px solid transparent;
+  animation-name: gm3-focus-ring-outward-grows, gm3-focus-ring-outward-shrinks;
+  animation-duration: calc(150ms * var(--demo-speed)), calc(450ms * var(--demo-speed));
+  animation-delay: 0s, calc(150ms * var(--demo-speed));
+  animation-timing-function: var(--gm3-standard-easing), var(--gm3-standard-easing);
+}
+
+@keyframes gm3-focus-ring-outward-grows {
+  0% { box-shadow: 0 0 0 0 var(--gm3-sys-color-secondary); }
+  100% { box-shadow: 0 0 0 8px var(--gm3-sys-color-secondary); }
+}
+
+@keyframes gm3-focus-ring-outward-shrinks {
+  0% { box-shadow: 0 0 0 8px var(--gm3-sys-color-secondary); }
+}
+
+@media (forced-colors: active) {
+  .gm3-focus-ring { outline-color: CanvasText; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm3-focus-ring { animation: none; }
+}
+
+/* ==========================================================================
+   3. App Shell Layout & Header Controls
+   ========================================================================== */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  background: var(--identity-page-background);
+  border-bottom: 1px solid color-mix(in srgb, var(--gm3-sys-color-outline-variant) 50%, transparent);
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.topbar-brand .badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--gm3-sys-color-secondary-container);
+  color: var(--gm3-sys-color-on-secondary-container);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ctrl-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--gm3-sys-color-outline-variant);
+  background: var(--identity-surface-bright);
+  color: var(--identity-on-surface);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 150ms, border-color 150ms;
+  --ripple-hover-color: var(--gm3-sys-color-on-surface);
+  --ripple-hover-opacity: 0.08;
+  --ripple-press-color: var(--gm3-sys-color-on-surface);
+  --ripple-press-opacity: 0.12;
+}
+
+.ctrl-btn[aria-pressed="true"] {
+  background: var(--gm3-sys-color-secondary-container);
+  color: var(--gm3-sys-color-on-secondary-container);
+  border-color: transparent;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 320px;
+  gap: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+  align-items: start;
+}
+
+@media (max-width: 1060px) {
+  .workspace {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .inspector-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   4. Left Navigation Rail (GM3 Navigation Rail  <--  .F1QCd-yXBf7b-*)
+   ========================================================================== */
+
+.nav-rail {
+  width: var(--gm3-nav-expanded-min-width);
+  transition: width calc(350ms * var(--demo-speed)) var(--gm3-spring-overshoot);
+}
+
+.nav-rail.is-collapsed {
+  width: var(--gm3-nav-container-width);
+}
+
+.nav-menubar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Wrapper <span jscontroller="InfoDf"> with display: contents */
+.nav-item-wrapper {
+  display: contents;
+}
+
+/* <a role="menuitem" class="nav-item"> (<-- .F1QCd-yXBf7b-yrbHlf-ibnC6b) */
+.nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  /* pan-y disables 2-finger pinch-zoom hijack so 3+ simultaneous pointerdowns work on Android Chrome */
+  touch-action: pan-y;
+
+  /* GM3 Nav Rail Ripple Tokens */
+  --ripple-hover-color: var(--identity-on-secondary-container);
+  --ripple-hover-opacity: 0.08;
+  --ripple-press-color: var(--identity-on-secondary-container);
+  --ripple-press-opacity: 0.1;
+  --gm3-ripple-radius-duration: var(--gm3-nav-shape-transition-duration);
+}
+
+.nav-item:focus-visible {
+  --focus-ring-display: block;
+}
+
+/* Pill container (<-- .F1QCd-yXBf7b-yrbHlf-qlq35e) */
+.nav-pill {
+  --_indicator-height: var(--gm3-nav-horizontal-indicator-height);
+  position: relative;
+  display: grid;
+  grid-template: "start icon gap label end" var(--_indicator-height) / 16px 24px 16px 1fr 16px;
+  align-items: center;
+  width: 100%;
+  border-radius: min(9999px, var(--_indicator-height) / 2);
+  transition:
+    border-radius var(--gm3-nav-shape-transition-duration) var(--gm3-spring-overshoot),
+    grid-template-columns calc(450ms * var(--demo-speed)) var(--gm3-spring-overshoot);
+}
+
+.nav-rail.is-collapsed .nav-pill {
+  --_indicator-height: var(--gm3-nav-active-indicator-height);
+  grid-template: "start icon gap label end" var(--_indicator-height) / 16px 24px 0px 0fr 16px;
+  width: 56px;
+  margin: 0 auto;
+}
+
+/* Pressed Shape Morphing via CSS :active (0ms JS-free reaction!) */
+@media not (prefers-reduced-motion: reduce) {
+  .nav-item:active .nav-pill,
+  .nav-item.is-kb-pressed .nav-pill {
+    border-radius: min(var(--gm3-nav-pressed-shape-radius), var(--_indicator-height) / 2);
+  }
+}
+
+/* Layer A: Active Indicator (<-- .F1QCd-yXBf7b-yrbHlf-Hib83-uDEFge) */
+.nav-active-indicator {
+  grid-column: start / end;
+  grid-row: 1;
+  justify-self: center;
+  height: 100%;
+  width: calc(var(--gm3-nav-icon-size) * 2);
+  border-radius: inherit;
+  opacity: 0;
+  background-color: var(--gm3-nav-active-indicator-color);
+  transition:
+    width calc(120ms * var(--demo-speed)) var(--gm3-spring-overshoot),
+    opacity calc(120ms * var(--demo-speed)) var(--gm3-spring-overshoot),
+    border-radius var(--gm3-nav-shape-transition-duration) var(--gm3-spring-overshoot);
+}
+
+.nav-rail.is-collapsed .nav-active-indicator {
+  width: var(--gm3-nav-icon-size);
+}
+
+.nav-item.is-selected .nav-active-indicator {
+  opacity: 1;
+  width: 100%;
+}
+
+@media (forced-colors: active) {
+  .nav-item.is-selected .nav-active-indicator {
+    outline: 1px solid ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-active-indicator {
+    transition: none;
+  }
+}
+
+/* Icon & Label inside Pill */
+.nav-icon {
+  grid-area: icon;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--identity-on-surface-variant);
+  transition: color 120ms, transform 150ms var(--gm3-spring-overshoot);
+}
+
+.nav-item.is-selected .nav-icon {
+  color: var(--identity-on-secondary-container);
+}
+
+.nav-item:active .nav-icon,
+.nav-item.is-kb-pressed .nav-icon {
+  color: var(--identity-on-surface);
+}
+
+.nav-label-expanded {
+  grid-area: label;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--identity-on-surface);
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity calc(200ms * var(--demo-speed)) cubic-bezier(0.34, 0.8, 0.34, 1),
+    transform calc(300ms * var(--demo-speed)) var(--gm3-spring-overshoot);
+}
+
+.nav-rail.is-collapsed .nav-label-expanded {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+
+.nav-item.is-selected .nav-label-expanded {
+  font-weight: 600;
+}
+
+.nav-label-collapsed {
+  display: none;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 500;
+  margin-top: 4px;
+  margin-bottom: 6px;
+  color: var(--identity-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-rail.is-collapsed .nav-label-collapsed {
+  display: block;
+}
+
+.nav-item.is-selected .nav-label-collapsed {
+  color: var(--gm3-sys-color-secondary);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   5. Main Home Segmented Stack Cards (<-- .Og0J1 / .N25As / .umngff / .kXuZNc)
+   ========================================================================== */
+
+.main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.section-header p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--identity-on-surface-variant);
+}
+
+.stack-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px; /* --stack-items-gap: 2px */
+}
+
+.stack-row {
+  --stack-upper-radius: 4px;
+  --stack-lower-radius: 4px;
+}
+
+.stack-row:first-child {
+  --stack-upper-radius: 20px;
+}
+
+.stack-row:last-child {
+  --stack-lower-radius: 20px;
+}
+
+.stack-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: none;
+  background-color: var(--identity-surface-bright);
+  color: var(--identity-on-surface);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  /* pan-y disables 2-finger pinch-zoom hijack so 3+ simultaneous pointerdowns work on Android Chrome */
+  touch-action: pan-y;
+  border-radius:
+    var(--stack-upper-radius) var(--stack-upper-radius)
+    var(--stack-lower-radius) var(--stack-lower-radius);
+  transition:
+    background-color calc(300ms * var(--demo-speed)) var(--gm3-emphasized-decel),
+    border-radius calc(300ms * var(--demo-speed)) var(--gm3-emphasized-decel);
+
+  /* Exact .kXuZNc ripple tokens from Google 계정.html */
+  --ripple-hover-color: var(--identity-state-hover-colorbase);
+  --ripple-hover-opacity: var(--identity-state-hover-opacity);
+  --ripple-press-color: var(--identity-state-press-colorbase);
+  --ripple-press-opacity: var(--identity-state-press-opacity);
+  --gm3-ripple-radius-duration: calc(300ms * var(--demo-speed));
+}
+
+.stack-card:focus-visible {
+  outline: 2px solid var(--identity-on-secondary-container);
+  outline-offset: 2px;
+  z-index: 1;
+  background-color: var(--identity-state-focus-bg);
+}
+
+/* Optional M3 Expressive pressed corner radius morphing on stack cards */
+[data-shape-morph="on"] .stack-card:active,
+[data-shape-morph="on"] .stack-card.is-kb-pressed {
+  border-radius: 16px;
+}
+
+.stack-card-icon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  flex-shrink: 0;
+  font-size: 1.1rem;
+}
+
+.stack-card-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+}
+
+.stack-card-title {
+  font-size: 0.98rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.stack-card-desc {
+  font-size: 0.84rem;
+  color: var(--identity-on-surface-variant);
+  margin-top: 2px;
+}
+
+.stack-card-arrow {
+  position: relative;
+  z-index: 1;
+  color: var(--identity-on-surface-variant);
+  font-size: 1.1rem;
+}
+
+/* ==========================================================================
+   6. X-Ray Layer Visualization Mode (Highlights concurrent layers clearly!)
+   ========================================================================== */
+
+[data-xray="on"] .gm3-ripple::before {
+  outline: 2px dashed #1a73e8;
+  outline-offset: -2px;
+  background-color: rgba(26, 115, 232, 0.25) !important;
+}
+
+[data-xray="on"] .gm3-ripple.is-pressed::after {
+  background: radial-gradient(closest-side, rgba(234, 67, 53, 0.45) max(100% - 70px, 65%), rgba(234, 67, 53, 0.1) 100%) !important;
+  opacity: 1 !important;
+}
+
+[data-xray="on"] .nav-item.is-selected .nav-active-indicator {
+  outline: 2px solid #188038;
+  outline-offset: -2px;
+}
+
+/* Optional Multi-Touch Lock mode: disables scroll takeover during 3~5+ finger holds */
+[data-multitouch-lock="on"] .nav-item,
+[data-multitouch-lock="on"] .stack-card,
+[data-multitouch-lock="on"] .stack-group,
+[data-multitouch-lock="on"] .nav-menubar {
+  touch-action: none;
+}
+
+/* ==========================================================================
+   7. Live Inspector Panel
+   ========================================================================== */
+
+.inspector-panel {
+  position: sticky;
+  top: 76px;
+  background: var(--identity-surface-bright);
+  border-radius: 20px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--gm3-sys-color-outline-variant) 45%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inspector-panel h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.state-pills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.state-pill {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--gm3-sys-color-surface-container);
+  font-size: 0.76rem;
+  border: 1px solid transparent;
+  transition: border-color 120ms, background-color 120ms;
+}
+
+.state-pill .label {
+  display: block;
+  color: var(--identity-on-surface-variant);
+  font-size: 0.7rem;
+}
+
+.state-pill .val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  margin-top: 2px;
+  display: block;
+}
+
+.state-pill.active-hover {
+  border-color: #1a73e8;
+  background: color-mix(in srgb, #1a73e8 12%, var(--gm3-sys-color-surface-container));
+}
+
+.state-pill.active-press {
+  border-color: #ea4335;
+  background: color-mix(in srgb, #ea4335 14%, var(--gm3-sys-color-surface-container));
+}
+
+.state-pill.active-selected {
+  border-color: #188038;
+  background: color-mix(in srgb, #188038 14%, var(--gm3-sys-color-surface-container));
+}
+
+.event-log {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--gm3-sys-color-surface-container);
+  border-radius: 12px;
+  padding: 10px;
+  margin: 0;
+  list-style: none;
+}
+
+.event-log li {
+  padding: 2px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--gm3-sys-color-outline-variant) 35%, transparent);
+}
+
+.event-log li:last-child {
+  border-bottom: none;
+}
+
+.log-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.log-tag.hover { background: rgba(26, 115, 232, 0.16); color: #1a73e8; }
+.log-tag.press { background: rgba(234, 67, 53, 0.16); color: #d93025; }
+.log-tag.select { background: rgba(24, 128, 56, 0.16); color: #188038; }
+.log-tag.lazy { background: rgba(147, 52, 230, 0.16); color: #9334e6; }
+
+[data-theme="dark"] .log-tag.hover { color: #8ab4f8; }
+[data-theme="dark"] .log-tag.press { color: #f28b82; }
+[data-theme="dark"] .log-tag.select { color: #81c995; }
+[data-theme="dark"] .log-tag.lazy { color: #c58af9; }
+
+.inspector-note {
+  font-size: 0.76rem;
+  color: var(--identity-on-surface-variant);
+  line-height: 1.5;
+  margin: 0;
+}
