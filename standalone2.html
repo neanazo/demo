@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google 계정 GM3 메뉴 눌림 & 동시 리플 재현 데모</title>
+  <style>
+/* ==========================================================================
+   Google Account (GM3 + M3 Expressive) Menu Press & Concurrent Ripple Demo
+   Extracted & faithfully reconstructed from Google 계정.html
+   ========================================================================== */
+
+:root {
+  /* Speed multiplier for Slow-Motion Inspector (1 = normal, 4 = 0.25x speed) */
+  --demo-speed: 1;
+
+  /* GM3 System Colors (Light — exact values from Google 계정.html) */
+  --gm3-sys-color-surface: #ffffff;
+  --gm3-sys-color-surface-bright: #ffffff;
+  --gm3-sys-color-surface-container: #f0f4f9;
+  --gm3-sys-color-surface-container-low: #f8fafd;
+  --gm3-sys-color-surface-tint: #6991d6;
+  --gm3-sys-color-on-surface: #1f1f1f;
+  --gm3-sys-color-on-surface-variant: #444746;
+  --gm3-sys-color-secondary: #00639b;
+  --gm3-sys-color-secondary-container: #c2e7ff;
+  --gm3-sys-color-on-secondary-container: #001d35;
+  --gm3-sys-color-outline-variant: #c4c7c5;
+
+  /* Identity Common Domain Tokens */
+  --identity-page-background: #f0f4f9;
+  --identity-surface-bright: var(--gm3-sys-color-surface-bright);
+  --identity-on-surface: var(--gm3-sys-color-on-surface);
+  --identity-on-surface-variant: var(--gm3-sys-color-on-surface-variant);
+  --identity-secondary-container: var(--gm3-sys-color-secondary-container);
+  --identity-on-secondary-container: #004a77;
+  --identity-state-hover-colorbase: var(--gm3-sys-color-surface-tint);
+  --identity-state-hover-opacity: 0.16;
+  --identity-state-press-colorbase: var(--gm3-sys-color-on-surface);
+  --identity-state-press-opacity: 0.08;
+  --identity-state-focus-bg: rgb(215, 221, 231);
+
+  /* GM3 Navigation Rail Tokens (.iTrypd override) */
+  --gm3-nav-container-width: 96px;
+  --gm3-nav-expanded-min-width: 248px;
+  --gm3-nav-expanded-max-width: 280px;
+  --gm3-nav-icon-size: 24px;
+  --gm3-nav-active-indicator-color: var(--identity-surface-bright);
+  --gm3-nav-active-indicator-height: 32px;
+  --gm3-nav-horizontal-indicator-height: 48px;
+  --gm3-nav-pressed-shape-radius: 9999px;
+  --gm3-nav-shape-transition-duration: 0s;
+
+  /* Expressive Spring Easing from Google 계정.html */
+  --gm3-spring-overshoot: cubic-bezier(0.27, 1.06, 0.18, 1);
+  --gm3-emphasized-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --gm3-standard-easing: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme="dark"] {
+  --gm3-sys-color-surface: #131314;
+  --gm3-sys-color-surface-bright: #28292c;
+  --gm3-sys-color-surface-container: #1e1f20;
+  --gm3-sys-color-surface-container-low: #1b1c1d;
+  --gm3-sys-color-surface-tint: #d1e1ff;
+  --gm3-sys-color-on-surface: #e3e3e3;
+  --gm3-sys-color-on-surface-variant: #c4c7c5;
+  --gm3-sys-color-secondary: #7fcfff;
+  --gm3-sys-color-secondary-container: #004a77;
+  --gm3-sys-color-on-secondary-container: #c2e7ff;
+  --gm3-sys-color-outline-variant: #444746;
+
+  --identity-page-background: #131314;
+  --identity-on-secondary-container: #c2e7ff;
+  --identity-state-focus-bg: rgb(92, 95, 101);
+  --gm3-nav-active-indicator-color: var(--gm3-sys-color-secondary-container);
+}
+
+/* Optional M3 Expressive Pressed Shape Morphing mode */
+[data-shape-morph="on"] {
+  --gm3-nav-pressed-shape-radius: 12px;
+  --gm3-nav-shape-transition-duration: calc(200ms * var(--demo-speed));
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--identity-page-background);
+  color: var(--identity-on-surface);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+/* ==========================================================================
+   1. GM3 2-Layer Ripple & State Layer (.gm3-ripple  <--  .UTNHae)
+      - ::before = Hover State Layer (.is-hovered  <--  .J58z0d)
+      - ::after  = Radial Press Ripple (.is-pressed <--  .Biaggc)
+      - Lazy creation via [data-gm3-ripple-activated] + @starting-style
+   ========================================================================== */
+
+.gm3-ripple {
+  border-radius: inherit;
+  outline: none;
+  overflow: hidden;
+  transition: border-radius var(--gm3-ripple-radius-duration, 0s) linear;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gm3-ripple,
+.gm3-ripple::before,
+.gm3-ripple::after {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gm3-ripple::before,
+.gm3-ripple::after {
+  border-radius: inherit;
+  opacity: 0;
+}
+
+/* Lazy pseudo-element creation: untouched items allocate 0 pseudo-elements */
+:is(.gm3-ripple:where([data-gm3-ripple-activated]), .gm3-ripple.is-hovered, .gm3-ripple.is-pressed)::before,
+:is(.gm3-ripple:where([data-gm3-ripple-activated]), .gm3-ripple.is-hovered, .gm3-ripple.is-pressed)::after {
+  content: "";
+}
+
+/* Ensure smooth transition on the VERY FIRST frame after content: "" appears */
+@supports (opacity: 0) {
+  @starting-style {
+    :is(.gm3-ripple:where([data-gm3-ripple-activated]), .gm3-ripple.is-hovered, .gm3-ripple.is-pressed)::before,
+    :is(.gm3-ripple:where([data-gm3-ripple-activated]), .gm3-ripple.is-hovered, .gm3-ripple.is-pressed)::after {
+      opacity: 0 !important;
+    }
+  }
+}
+
+/* Layer 1: Hover State Layer (75ms linear) */
+.gm3-ripple::before {
+  background-color: var(--ripple-hover-color, transparent);
+  transition: opacity calc(75ms * var(--demo-speed)) linear;
+}
+
+.gm3-ripple.is-hovered::before {
+  opacity: var(--ripple-hover-opacity, 0.08);
+}
+
+/* Layer 2: Radial Press Ripple (Press 105ms, Release 250ms linear) */
+.gm3-ripple::after {
+  background: radial-gradient(
+    closest-side,
+    var(--ripple-press-color, transparent) max(100% - 70px, 65%),
+    transparent 100%
+  );
+  transform-origin: center center;
+  transition: opacity calc(250ms * var(--demo-speed)) linear;
+}
+
+.gm3-ripple.is-pressed::after {
+  transition-duration: calc(105ms * var(--demo-speed));
+  opacity: var(--ripple-press-opacity, 0.1);
+}
+
+@media (forced-colors: active) {
+  .gm3-ripple {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   2. GM3 Focus Ring Outward Elastic Pulse (.gm3-focus-ring  <--  .XjoK4b)
+   ========================================================================== */
+
+.gm3-focus-ring {
+  display: var(--focus-ring-display, none);
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  inset: -2px;
+  border-radius: calc(var(--focus-ring-radius, 24px) + 2px);
+  box-shadow: 0 0 0 3px var(--gm3-sys-color-secondary);
+  outline: 3px solid transparent;
+  animation-name: gm3-focus-ring-outward-grows, gm3-focus-ring-outward-shrinks;
+  animation-duration: calc(150ms * var(--demo-speed)), calc(450ms * var(--demo-speed));
+  animation-delay: 0s, calc(150ms * var(--demo-speed));
+  animation-timing-function: var(--gm3-standard-easing), var(--gm3-standard-easing);
+}
+
+@keyframes gm3-focus-ring-outward-grows {
+  0% { box-shadow: 0 0 0 0 var(--gm3-sys-color-secondary); }
+  100% { box-shadow: 0 0 0 8px var(--gm3-sys-color-secondary); }
+}
+
+@keyframes gm3-focus-ring-outward-shrinks {
+  0% { box-shadow: 0 0 0 8px var(--gm3-sys-color-secondary); }
+}
+
+@media (forced-colors: active) {
+  .gm3-focus-ring { outline-color: CanvasText; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm3-focus-ring { animation: none; }
+}
+
+/* ==========================================================================
+   3. App Shell Layout & Header Controls
+   ========================================================================== */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  background: var(--identity-page-background);
+  border-bottom: 1px solid color-mix(in srgb, var(--gm3-sys-color-outline-variant) 50%, transparent);
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.topbar-brand .badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--gm3-sys-color-secondary-container);
+  color: var(--gm3-sys-color-on-secondary-container);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ctrl-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--gm3-sys-color-outline-variant);
+  background: var(--identity-surface-bright);
+  color: var(--identity-on-surface);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background-color 150ms, border-color 150ms;
+  --ripple-hover-color: var(--gm3-sys-color-on-surface);
+  --ripple-hover-opacity: 0.08;
+  --ripple-press-color: var(--gm3-sys-color-on-surface);
+  --ripple-press-opacity: 0.12;
+}
+
+.ctrl-btn[aria-pressed="true"] {
+  background: var(--gm3-sys-color-secondary-container);
+  color: var(--gm3-sys-color-on-secondary-container);
+  border-color: transparent;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 320px;
+  gap: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+  align-items: start;
+}
+
+@media (max-width: 1060px) {
+  .workspace {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .inspector-panel {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   4. Left Navigation Rail (GM3 Navigation Rail  <--  .F1QCd-yXBf7b-*)
+   ========================================================================== */
+
+.nav-rail {
+  width: var(--gm3-nav-expanded-min-width);
+  transition: width calc(350ms * var(--demo-speed)) var(--gm3-spring-overshoot);
+}
+
+.nav-rail.is-collapsed {
+  width: var(--gm3-nav-container-width);
+}
+
+.nav-menubar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Wrapper <span jscontroller="InfoDf"> with display: contents */
+.nav-item-wrapper {
+  display: contents;
+}
+
+/* <a role="menuitem" class="nav-item"> (<-- .F1QCd-yXBf7b-yrbHlf-ibnC6b) */
+.nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  /* pan-y disables 2-finger pinch-zoom hijack so 3+ simultaneous pointerdowns work on Android Chrome */
+  touch-action: pan-y;
+
+  /* GM3 Nav Rail Ripple Tokens */
+  --ripple-hover-color: var(--identity-on-secondary-container);
+  --ripple-hover-opacity: 0.08;
+  --ripple-press-color: var(--identity-on-secondary-container);
+  --ripple-press-opacity: 0.1;
+  --gm3-ripple-radius-duration: var(--gm3-nav-shape-transition-duration);
+}
+
+.nav-item:focus-visible {
+  --focus-ring-display: block;
+}
+
+/* Pill container (<-- .F1QCd-yXBf7b-yrbHlf-qlq35e) */
+.nav-pill {
+  --_indicator-height: var(--gm3-nav-horizontal-indicator-height);
+  position: relative;
+  display: grid;
+  grid-template: "start icon gap label end" var(--_indicator-height) / 16px 24px 16px 1fr 16px;
+  align-items: center;
+  width: 100%;
+  border-radius: min(9999px, var(--_indicator-height) / 2);
+  transition:
+    border-radius var(--gm3-nav-shape-transition-duration) var(--gm3-spring-overshoot),
+    grid-template-columns calc(450ms * var(--demo-speed)) var(--gm3-spring-overshoot);
+}
+
+.nav-rail.is-collapsed .nav-pill {
+  --_indicator-height: var(--gm3-nav-active-indicator-height);
+  grid-template: "start icon gap label end" var(--_indicator-height) / 16px 24px 0px 0fr 16px;
+  width: 56px;
+  margin: 0 auto;
+}
+
+/* Pressed Shape Morphing via CSS :active (0ms JS-free reaction!) */
+@media not (prefers-reduced-motion: reduce) {
+  .nav-item:active .nav-pill,
+  .nav-item.is-kb-pressed .nav-pill {
+    border-radius: min(var(--gm3-nav-pressed-shape-radius), var(--_indicator-height) / 2);
+  }
+}
+
+/* Layer A: Active Indicator (<-- .F1QCd-yXBf7b-yrbHlf-Hib83-uDEFge) */
+.nav-active-indicator {
+  grid-column: start / end;
+  grid-row: 1;
+  justify-self: center;
+  height: 100%;
+  width: calc(var(--gm3-nav-icon-size) * 2);
+  border-radius: inherit;
+  opacity: 0;
+  background-color: var(--gm3-nav-active-indicator-color);
+  transition:
+    width calc(120ms * var(--demo-speed)) var(--gm3-spring-overshoot),
+    opacity calc(120ms * var(--demo-speed)) var(--gm3-spring-overshoot),
+    border-radius var(--gm3-nav-shape-transition-duration) var(--gm3-spring-overshoot);
+}
+
+.nav-rail.is-collapsed .nav-active-indicator {
+  width: var(--gm3-nav-icon-size);
+}
+
+.nav-item.is-selected .nav-active-indicator {
+  opacity: 1;
+  width: 100%;
+}
+
+@media (forced-colors: active) {
+  .nav-item.is-selected .nav-active-indicator {
+    outline: 1px solid ButtonText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-active-indicator {
+    transition: none;
+  }
+}
+
+/* Icon & Label inside Pill */
+.nav-icon {
+  grid-area: icon;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--identity-on-surface-variant);
+  transition: color 120ms, transform 150ms var(--gm3-spring-overshoot);
+}
+
+.nav-item.is-selected .nav-icon {
+  color: var(--identity-on-secondary-container);
+}
+
+.nav-item:active .nav-icon,
+.nav-item.is-kb-pressed .nav-icon {
+  color: var(--identity-on-surface);
+}
+
+.nav-label-expanded {
+  grid-area: label;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--identity-on-surface);
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity calc(200ms * var(--demo-speed)) cubic-bezier(0.34, 0.8, 0.34, 1),
+    transform calc(300ms * var(--demo-speed)) var(--gm3-spring-overshoot);
+}
+
+.nav-rail.is-collapsed .nav-label-expanded {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+
+.nav-item.is-selected .nav-label-expanded {
+  font-weight: 600;
+}
+
+.nav-label-collapsed {
+  display: none;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 500;
+  margin-top: 4px;
+  margin-bottom: 6px;
+  color: var(--identity-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-rail.is-collapsed .nav-label-collapsed {
+  display: block;
+}
+
+.nav-item.is-selected .nav-label-collapsed {
+  color: var(--gm3-sys-color-secondary);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   5. Main Home Segmented Stack Cards (<-- .Og0J1 / .N25As / .umngff / .kXuZNc)
+   ========================================================================== */
+
+.main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.section-header p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--identity-on-surface-variant);
+}
+
+.stack-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px; /* --stack-items-gap: 2px */
+}
+
+.stack-row {
+  --stack-upper-radius: 4px;
+  --stack-lower-radius: 4px;
+}
+
+.stack-row:first-child {
+  --stack-upper-radius: 20px;
+}
+
+.stack-row:last-child {
+  --stack-lower-radius: 20px;
+}
+
+.stack-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: none;
+  background-color: var(--identity-surface-bright);
+  color: var(--identity-on-surface);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  /* pan-y disables 2-finger pinch-zoom hijack so 3+ simultaneous pointerdowns work on Android Chrome */
+  touch-action: pan-y;
+  border-radius:
+    var(--stack-upper-radius) var(--stack-upper-radius)
+    var(--stack-lower-radius) var(--stack-lower-radius);
+  transition:
+    background-color calc(300ms * var(--demo-speed)) var(--gm3-emphasized-decel),
+    border-radius calc(300ms * var(--demo-speed)) var(--gm3-emphasized-decel);
+
+  /* Exact .kXuZNc ripple tokens from Google 계정.html */
+  --ripple-hover-color: var(--identity-state-hover-colorbase);
+  --ripple-hover-opacity: var(--identity-state-hover-opacity);
+  --ripple-press-color: var(--identity-state-press-colorbase);
+  --ripple-press-opacity: var(--identity-state-press-opacity);
+  --gm3-ripple-radius-duration: calc(300ms * var(--demo-speed));
+}
+
+.stack-card:focus-visible {
+  outline: 2px solid var(--identity-on-secondary-container);
+  outline-offset: 2px;
+  z-index: 1;
+  background-color: var(--identity-state-focus-bg);
+}
+
+/* Optional M3 Expressive pressed corner radius morphing on stack cards */
+[data-shape-morph="on"] .stack-card:active,
+[data-shape-morph="on"] .stack-card.is-kb-pressed {
+  border-radius: 16px;
+}
+
+.stack-card-icon {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  flex-shrink: 0;
+  font-size: 1.1rem;
+}
+
+.stack-card-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+}
+
+.stack-card-title {
+  font-size: 0.98rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.stack-card-desc {
+  font-size: 0.84rem;
+  color: var(--identity-on-surface-variant);
+  margin-top: 2px;
+}
+
+.stack-card-arrow {
+  position: relative;
+  z-index: 1;
+  color: var(--identity-on-surface-variant);
+  font-size: 1.1rem;
+}
+
+/* ==========================================================================
+   6. X-Ray Layer Visualization Mode (Highlights concurrent layers clearly!)
+   ========================================================================== */
+
+[data-xray="on"] .gm3-ripple::before {
+  outline: 2px dashed #1a73e8;
+  outline-offset: -2px;
+  background-color: rgba(26, 115, 232, 0.25) !important;
+}
+
+[data-xray="on"] .gm3-ripple.is-pressed::after {
+  background: radial-gradient(closest-side, rgba(234, 67, 53, 0.45) max(100% - 70px, 65%), rgba(234, 67, 53, 0.1) 100%) !important;
+  opacity: 1 !important;
+}
+
+[data-xray="on"] .nav-item.is-selected .nav-active-indicator {
+  outline: 2px solid #188038;
+  outline-offset: -2px;
+}
+
+/* Optional Multi-Touch Lock mode: disables scroll takeover during 3~5+ finger holds */
+[data-multitouch-lock="on"] .nav-item,
+[data-multitouch-lock="on"] .stack-card,
+[data-multitouch-lock="on"] .stack-group,
+[data-multitouch-lock="on"] .nav-menubar {
+  touch-action: none;
+}
+
+/* ==========================================================================
+   7. Live Inspector Panel
+   ========================================================================== */
+
+.inspector-panel {
+  position: sticky;
+  top: 76px;
+  background: var(--identity-surface-bright);
+  border-radius: 20px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--gm3-sys-color-outline-variant) 45%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inspector-panel h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.state-pills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.state-pill {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--gm3-sys-color-surface-container);
+  font-size: 0.76rem;
+  border: 1px solid transparent;
+  transition: border-color 120ms, background-color 120ms;
+}
+
+.state-pill .label {
+  display: block;
+  color: var(--identity-on-surface-variant);
+  font-size: 0.7rem;
+}
+
+.state-pill .val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+  margin-top: 2px;
+  display: block;
+}
+
+.state-pill.active-hover {
+  border-color: #1a73e8;
+  background: color-mix(in srgb, #1a73e8 12%, var(--gm3-sys-color-surface-container));
+}
+
+.state-pill.active-press {
+  border-color: #ea4335;
+  background: color-mix(in srgb, #ea4335 14%, var(--gm3-sys-color-surface-container));
+}
+
+.state-pill.active-selected {
+  border-color: #188038;
+  background: color-mix(in srgb, #188038 14%, var(--gm3-sys-color-surface-container));
+}
+
+.event-log {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--gm3-sys-color-surface-container);
+  border-radius: 12px;
+  padding: 10px;
+  margin: 0;
+  list-style: none;
+}
+
+.event-log li {
+  padding: 2px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--gm3-sys-color-outline-variant) 35%, transparent);
+}
+
+.event-log li:last-child {
+  border-bottom: none;
+}
+
+.log-tag {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.log-tag.hover { background: rgba(26, 115, 232, 0.16); color: #1a73e8; }
+.log-tag.press { background: rgba(234, 67, 53, 0.16); color: #d93025; }
+.log-tag.select { background: rgba(24, 128, 56, 0.16); color: #188038; }
+.log-tag.lazy { background: rgba(147, 52, 230, 0.16); color: #9334e6; }
+
+[data-theme="dark"] .log-tag.hover { color: #8ab4f8; }
+[data-theme="dark"] .log-tag.press { color: #f28b82; }
+[data-theme="dark"] .log-tag.select { color: #81c995; }
+[data-theme="dark"] .log-tag.lazy { color: #c58af9; }
+
+.inspector-note {
+  font-size: 0.76rem;
+  color: var(--identity-on-surface-variant);
+  line-height: 1.5;
+  margin: 0;
+}
+  </style>
+</head>
+<body data-theme="light" data-shape-morph="off" data-xray="off" data-multitouch-lock="off">
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+        <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+        <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/>
+        <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+      </svg>
+      <span>Google 계정</span>
+      <span class="badge">GM3 Press &amp; Ripple Demo</span>
+    </div>
+
+    <div class="controls" role="toolbar" aria-label="데모 제어">
+      <button type="button" class="ctrl-btn" id="btnRailToggle" aria-pressed="false">
+        <span class="gm3-ripple"></span>
+        <span>레일 축소</span>
+      </button>
+      <button type="button" class="ctrl-btn" id="btnSlowMo" aria-pressed="false">
+        <span class="gm3-ripple"></span>
+        <span>슬로우 모션 (0.25x)</span>
+      </button>
+      <button type="button" class="ctrl-btn" id="btnShapeMorph" aria-pressed="false">
+        <span class="gm3-ripple"></span>
+        <span>Pressed Shape 모핑</span>
+      </button>
+      <button type="button" class="ctrl-btn" id="btnXray" aria-pressed="false">
+        <span class="gm3-ripple"></span>
+        <span>X-Ray 레이어 보기</span>
+      </button>
+      <button type="button" class="ctrl-btn" id="btnMultiTouch" aria-pressed="false">
+        <span class="gm3-ripple"></span>
+        <span>멀티터치 고정 (touch-action:none)</span>
+      </button>
+      <button type="button" class="ctrl-btn" id="btnDark" aria-pressed="false">
+        <span class="gm3-ripple"></span>
+        <span>다크 모드</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- 1. Left GM3 Navigation Rail (F1QCd-yXBf7b-*) -->
+    <nav class="nav-rail" id="navRail" aria-label="탐색 메뉴">
+      <div class="nav-menubar" role="menubar" aria-orientation="vertical" id="navList"></div>
+    </nav>
+
+    <!-- 2. Main Home Segmented Stack Cards (Og0J1 / N25As / umngff) -->
+    <main class="main-col">
+      <div class="section-header">
+        <div>
+          <h1 id="activeViewTitle">홈</h1>
+          <p id="activeViewSub">
+            좌측 탐색 레일 또는 아래 카드 항목을 클릭/길게 누르거나 <kbd>Tab</kbd>+<kbd>Space</kbd>로 동시 눌림 이펙트를 확인해 보세요.
+          </p>
+        </div>
+      </div>
+
+      <section class="stack-group" id="stackList" aria-label="계정 메뉴 카드"></section>
+    </main>
+
+    <!-- 3. Real-time Concurrent Layer & Event Inspector -->
+    <aside class="inspector-panel" aria-label="실시간 이펙트 인스펙터">
+      <h2>실시간 레이어 인스펙터</h2>
+
+      <div class="state-pills">
+        <div class="state-pill" id="pillHover">
+          <span class="label">::before (Hover)</span>
+          <span class="val" id="valHover">OFF</span>
+        </div>
+        <div class="state-pill" id="pillPress">
+          <span class="label">::after (Ripple Press)</span>
+          <span class="val" id="valPress">OFF</span>
+        </div>
+        <div class="state-pill active-selected" id="pillSelected">
+          <span class="label">Active Indicator</span>
+          <span class="val" id="valSelected">홈</span>
+        </div>
+        <div class="state-pill" id="pillLazy">
+          <span class="label">Lazy Activated</span>
+          <span class="val" id="valLazy">0 / 19</span>
+        </div>
+      </div>
+
+      <ul class="event-log" id="eventLog" aria-live="polite">
+        <li><span class="log-tag lazy">INIT</span> 초기 상태: 모든 항목의 ::before/::after 미생성 (0 레이어)</li>
+      </ul>
+
+      <p class="inspector-note">
+        <strong>관찰 포인트:</strong><br />
+        1) <strong>동시 중첩</strong>: 호버(<code>::before</code>)가 유지된 채 눌림(<code>::after</code> 방사형 리플)과 <code>:active</code> 색상/모서리 모핑이 동시에 실행됩니다.<br />
+        2) <strong>빠른 연타</strong>: 여러 메뉴를 빠르게 번갈아 누르면 이전 항목의 250ms 페이드아웃과 새 항목의 105ms 점등 + 스프링 알약 확장이 병렬 진행됩니다.<br />
+        3) <strong>X-Ray / 0.25x</strong>를 켜면 각 레이어가 겹치는 과정을 눈으로 확인할 수 있습니다.
+      </p>
+    </aside>
+  </div>
+
+  <script>
+/**
+ * GM3 Ripple & Concurrent Press Controller
+ * Reconstructs the Wiz LBaJxb (.UTNHae) + InfoDf / GlFEvb pointer & keyboard pipeline
+ * analyzed from Google 계정.html.
+ */
+
+(() => {
+  'use strict';
+
+  const PRESS_GROW_MS = 450;
+  const MINIMUM_PRESS_MS = 225;
+  const INITIAL_ORIGIN_SCALE = 0.2;
+  const PADDING = 10;
+  const SOFT_EDGE_MINIMUM_SIZE = 75;
+  const SOFT_EDGE_CONTAINER_RATIO = 0.35;
+  const EASING_STANDARD = 'cubic-bezier(0.2, 0, 0, 1)';
+
+  function getSpeedMultiplier() {
+    const raw = getComputedStyle(document.documentElement)
+      .getPropertyValue('--demo-speed')
+      .trim();
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : 1;
+  }
+
+  function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /**
+   * Attaches GM3 2-layer Ripple + Pointer/Keyboard state controller to a host element.
+   * Mirrors:
+   *   - Host: InfoDf / GlFEvb (pointerdown/up/enter/leave/cancel/contextmenu + keydown/up/blur)
+   *   - Surface: LBaJxb (.UTNHae -> .gm3-ripple)
+   */
+  class GM3RippleController {
+  constructor(hostEl, rippleEl, { label = '', onEvent = null } = {}) {
+    this.host = hostEl;
+    this.ripple = rippleEl;
+    this.label = label;
+    this.onEvent = onEvent;
+
+    this.hovered = false;
+    this.pressed = false;
+    this.growAnimation = null;
+    this.activePointers = new Set();
+    this.pressStartTime = 0;
+    this.releaseTimer = null;
+
+    this._bindEvents();
+  }
+
+  _emit(type, detail) {
+    if (typeof this.onEvent === 'function') {
+      this.onEvent({ type, label: this.label, detail, host: this.host, ripple: this.ripple });
+    }
+  }
+
+  /**
+   * Lazy activation: adds [data-gm3-ripple-activated] only on first interaction.
+   * Combined with CSS @starting-style { opacity: 0 !important }, pseudo-elements
+   * animate smoothly even on the very first frame they are generated.
+   */
+  _ensureActivated() {
+    if (!this.ripple.hasAttribute('data-gm3-ripple-activated')) {
+      this.ripple.setAttribute('data-gm3-ripple-activated', '');
+      this._emit('lazy', 'data-gm3-ripple-activated="" 부여 (::before/::after 최초 생성)');
+    }
+  }
+
+  _determineRippleSize() {
+    const { height, width } = this.ripple.getBoundingClientRect();
+    const maxDim = Math.max(height, width);
+    const softEdgeSize = Math.max(
+      SOFT_EDGE_CONTAINER_RATIO * maxDim,
+      SOFT_EDGE_MINIMUM_SIZE
+    );
+    const initialSize = Math.floor(maxDim * INITIAL_ORIGIN_SCALE);
+    const hypotenuse = Math.sqrt(width ** 2 + height ** 2);
+    const maxRadius = hypotenuse + PADDING;
+
+    return {
+      width,
+      height,
+      initialSize,
+      rippleScale: (maxRadius + softEdgeSize) / initialSize,
+      rippleSize: `${initialSize}px`,
+    };
+  }
+
+  _getTranslationCoordinates(event, { width, height, initialSize }) {
+    const endPoint = {
+      x: (width - initialSize) / 2,
+      y: (height - initialSize) / 2,
+    };
+
+    let startPoint;
+    if (event && typeof event.clientX === 'number') {
+      const rect = this.ripple.getBoundingClientRect();
+      startPoint = {
+        x: event.clientX - rect.left - initialSize / 2,
+        y: event.clientY - rect.top - initialSize / 2,
+      };
+    } else {
+      // Keyboard press or synthetic press -> center origin
+      startPoint = { ...endPoint };
+    }
+
+    return { startPoint, endPoint };
+  }
+
+  _startPressAnimation(event) {
+    this._ensureActivated();
+    clearTimeout(this.releaseTimer);
+
+    this.pressed = true;
+    this.pressStartTime = performance.now();
+    // Note: .is-hovered (::before) is intentionally preserved while .is-pressed (::after) is added!
+    this.ripple.classList.add('is-pressed');
+
+    if (prefersReducedMotion()) {
+      this._emit('press', 'pressed (reduced-motion: 리플 확장 생략, opacity만 전환)');
+      return;
+    }
+
+    const metrics = this._determineRippleSize();
+    const { startPoint, endPoint } = this._getTranslationCoordinates(event, metrics);
+    const speed = getSpeedMultiplier();
+
+    const translateStart = `${startPoint.x}px, ${startPoint.y}px`;
+    const translateEnd = `${endPoint.x}px, ${endPoint.y}px`;
+
+    this.growAnimation?.cancel();
+
+    try {
+      this.growAnimation = this.ripple.animate(
+        {
+          top: [0, 0],
+          left: [0, 0],
+          height: [metrics.rippleSize, metrics.rippleSize],
+          width: [metrics.rippleSize, metrics.rippleSize],
+          transform: [
+            `translate(${translateStart}) scale(1)`,
+            `translate(${translateEnd}) scale(${metrics.rippleScale})`,
+          ],
+        },
+        {
+          pseudoElement: '::after',
+          duration: PRESS_GROW_MS * speed,
+          easing: EASING_STANDARD,
+          fill: 'forwards',
+        }
+      );
+    } catch {
+      // Fallback for older browsers without pseudoElement WAAPI support
+    }
+
+    const originText = event?.clientX != null
+      ? `(${Math.round(startPoint.x + metrics.initialSize / 2)}, ${Math.round(startPoint.y + metrics.initialSize / 2)})`
+      : 'center(keyboard)';
+    this._emit('press', `.is-pressed 추가 + WAAPI ::after 확장 @ ${originText} [hover=${this.hovered}]`);
+  }
+
+  _endPressAnimation(reason = 'pointerup') {
+    if (!this.pressed) return;
+
+    const speed = getSpeedMultiplier();
+    const elapsed = performance.now() - this.pressStartTime;
+    const minDuration = MINIMUM_PRESS_MS * speed;
+    const remaining = Math.max(0, minDuration - elapsed);
+
+    const finalize = () => {
+      if (this.activePointers.size > 0) return;
+      this.pressed = false;
+      this.ripple.classList.remove('is-pressed');
+      this.host.classList.remove('is-kb-pressed');
+      this._emit('press', `.is-pressed 해제 (${reason}) → 250ms 페이드아웃 [hover=${this.hovered}]`);
+    };
+
+    clearTimeout(this.releaseTimer);
+    if (remaining > 0 && reason !== 'pointercancel' && reason !== 'contextmenu') {
+      this.releaseTimer = setTimeout(finalize, remaining);
+    } else {
+      finalize();
+    }
+  }
+
+  _bindEvents() {
+    // 1. Pointer Enter (EX0mI) -> Hover Layer (::before)
+    this.host.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return;
+      this._ensureActivated();
+      this.hovered = true;
+      this.ripple.classList.add('is-hovered');
+      this._emit('hover', 'pointerenter → .is-hovered (::before 75ms)');
+    });
+
+    // 2. Pointer Leave (vpvbp) -> End Hover + Guard Release
+    this.host.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'touch') return;
+      this.hovered = false;
+      this.ripple.classList.remove('is-hovered');
+      this._emit('hover', 'pointerleave → .is-hovered 해제');
+      if (this.pressed) {
+        this._endPressAnimation('pointerleave');
+      }
+    });
+
+    // 3. Pointer Down (FEiYhc) -> Press Ripple Layer (::after) + Multi-touch Set tracking
+    this.host.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      this.activePointers.add(e.pointerId);
+      this._startPressAnimation(e);
+    });
+
+    // 4. Pointer Up (mF5Elf) — tracked on window so fingers drifting off still release cleanly
+    window.addEventListener('pointerup', (e) => {
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 0) {
+        this._endPressAnimation(`pointerup(#${e.pointerId})`);
+      }
+    });
+
+    // 5. Pointer Cancel (xyn4sd) — e.g., touch scroll takeover / OS gesture
+    window.addEventListener('pointercancel', (e) => {
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 0) {
+        this._endPressAnimation(`pointercancel(#${e.pointerId})`);
+      }
+    });
+
+    // 6. Context Menu (xexox) — prevent mobile <a> long-press popup during multi-finger hold
+    this.host.addEventListener('contextmenu', (e) => {
+      if (this.activePointers.size > 0) {
+        e.preventDefault();
+        return;
+      }
+      this._endPressAnimation('contextmenu');
+    });
+
+    // 7. Keyboard Press Support (GlFEvb: keydown:jz8gV / keyup:R0otXe / blur:R0otXe)
+    this.host.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        if (e.key === ' ') e.preventDefault();
+        this.host.classList.add('is-kb-pressed');
+        this._startPressAnimation(null);
+      }
+    });
+
+    this.host.addEventListener('keyup', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        this._endPressAnimation(`keyup(${e.key})`);
+        if (e.key === ' ') {
+          this.host.click();
+        }
+      }
+    });
+
+    this.host.addEventListener('blur', () => {
+      this.host.classList.remove('is-kb-pressed');
+      if (this.pressed) {
+        this._endPressAnimation('blur');
+      }
+    });
+  }
+}
+
+  window.GM3RippleController = GM3RippleController;
+})();
+  </script>
+  <script>
+    const { GM3RippleController } = window;
+
+    const MENU_ITEMS = [
+      {
+        id: 'home',
+        label: '홈',
+        desc: '계정 상태 요약 및 빠른 설정',
+        icon: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+        color: '#0b57d0',
+        bg: 'rgba(11, 87, 208, 0.12)',
+        inStack: false,
+      },
+      {
+        id: 'kids',
+        label: '키즈',
+        desc: '가족 그룹 및 자녀 보호 기능 관리',
+        icon: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z',
+        color: '#1a73e8',
+        bg: 'rgba(26, 115, 232, 0.12)',
+        inStack: true,
+      },
+      {
+        id: 'payments',
+        label: '월렛 및 구독',
+        desc: '결제 수단, 거래 내역, 정기 결제',
+        icon: 'M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z',
+        color: '#9334e6',
+        bg: 'rgba(147, 52, 230, 0.12)',
+        inStack: true,
+      },
+      {
+        id: 'personal',
+        label: '개인 정보',
+        desc: '이름, 생년월일, 연락처 및 프로필 사진',
+        icon: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+        color: '#00897b',
+        bg: 'rgba(0, 137, 123, 0.12)',
+        inStack: true,
+      },
+      {
+        id: 'security',
+        label: '보안 및 로그인',
+        desc: '2단계 인증, 패스키, 최근 보안 활동',
+        icon: 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z',
+        color: '#188038',
+        bg: 'rgba(24, 128, 56, 0.12)',
+        inStack: true,
+      },
+      {
+        id: 'passwords',
+        label: 'Google 비밀번호',
+        desc: '저장된 비밀번호 및 비밀번호 진단',
+        icon: 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
+        color: '#1967d2',
+        bg: 'rgba(25, 103, 210, 0.12)',
+        inStack: true,
+      },
+      {
+        id: 'connections',
+        label: '연결된 앱',
+        desc: '서드파티 앱 및 서비스 액세스 권한',
+        icon: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+        color: '#e37400',
+        bg: 'rgba(227, 116, 0, 0.12)',
+        inStack: true,
+      },
+      {
+        id: 'privacy',
+        label: '데이터 및 개인 정보 보호',
+        desc: '활동 제어, 광고 맞춤설정, 데이터 다운로드',
+        icon: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
+        color: '#f29900',
+        bg: 'rgba(242, 153, 0, 0.14)',
+        inStack: true,
+      },
+      {
+        id: 'people',
+        label: '사용자 및 공유',
+        desc: '연락처, 위치 공유, 차단된 사용자',
+        icon: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
+        color: '#d81b60',
+        bg: 'rgba(216, 27, 96, 0.12)',
+        inStack: true,
+      },
+      {
+        id: 'storage',
+        label: '계정 스토리지',
+        desc: '14.47GB / 15GB(96%) 사용 중',
+        icon: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
+        color: '#7b1fa2',
+        bg: 'rgba(123, 31, 162, 0.12)',
+        inStack: true,
+      },
+    ];
+
+    const navListEl = document.getElementById('navList');
+    const stackListEl = document.getElementById('stackList');
+    const eventLogEl = document.getElementById('eventLog');
+    const activeViewTitle = document.getElementById('activeViewTitle');
+    const activeViewSub = document.getElementById('activeViewSub');
+
+    const pillHover = document.getElementById('pillHover');
+    const valHover = document.getElementById('valHover');
+    const pillPress = document.getElementById('pillPress');
+    const valPress = document.getElementById('valPress');
+    const valSelected = document.getElementById('valSelected');
+    const valLazy = document.getElementById('valLazy');
+
+    const allControllers = [];
+    const navElements = new Map();
+    let selectedId = 'home';
+
+    function updateInspectorStates() {
+      const hovered = allControllers.filter((c) => c.hovered).map((c) => c.label);
+      const pressed = allControllers.filter((c) => c.pressed).map((c) => c.label);
+      const activatedCount = document.querySelectorAll('.workspace [data-gm3-ripple-activated]').length;
+      const totalWorkspaceRipples = document.querySelectorAll('.workspace .gm3-ripple').length;
+
+      pillHover.classList.toggle('active-hover', hovered.length > 0);
+      valHover.textContent = hovered.length ? hovered.join(', ') : 'OFF';
+
+      pillPress.classList.toggle('active-press', pressed.length > 0);
+      valPress.textContent = pressed.length ? `[${pressed.length}개] ${pressed.join(', ')}` : 'OFF';
+
+      valLazy.textContent = `${activatedCount} / ${totalWorkspaceRipples}`;
+    }
+
+    function pushLog(type, label, detail) {
+      const li = document.createElement('li');
+      const now = new Date();
+      const ts = `${String(now.getSeconds()).padStart(2, '0')}.${String(now.getMilliseconds()).padStart(3, '0')}`;
+      li.innerHTML = `<span class="log-tag ${type}">${type.toUpperCase()}</span> <strong>${label}</strong> (${ts}) ${detail}`;
+      eventLogEl.prepend(li);
+      while (eventLogEl.children.length > 35) {
+        eventLogEl.removeChild(eventLogEl.lastElementChild);
+      }
+      updateInspectorStates();
+    }
+
+    function selectMenu(id, source = 'nav') {
+      selectedId = id;
+      const item = MENU_ITEMS.find((m) => m.id === id);
+      navElements.forEach((el, itemId) => {
+        const isSel = itemId === id;
+        el.classList.toggle('is-selected', isSel);
+        el.setAttribute('aria-current', isSel ? 'page' : 'false');
+        el.tabIndex = isSel ? 0 : -1;
+      });
+      if (item) {
+        activeViewTitle.textContent = item.label;
+        activeViewSub.textContent = `${item.desc} — (${source === 'card' ? '홈 카드' : '좌측 레일'} 클릭으로 전환됨)`;
+        valSelected.textContent = item.label;
+        pushLog('select', item.label, 'Active Indicator width 48px→100% 스프링 확장 (.is-selected)');
+      }
+    }
+
+    // Build Left Navigation Rail Items
+    MENU_ITEMS.forEach((item) => {
+      const wrapper = document.createElement('span');
+      wrapper.className = 'nav-item-wrapper';
+
+      const link = document.createElement('a');
+      link.href = `#${item.id}`;
+      link.role = 'menuitem';
+      link.className = 'nav-item' + (item.id === selectedId ? ' is-selected' : '');
+      link.tabIndex = item.id === selectedId ? 0 : -1;
+      link.setAttribute('aria-current', item.id === selectedId ? 'page' : 'false');
+
+      link.innerHTML = `
+        <div class="nav-pill">
+          <span class="nav-active-indicator"></span>
+          <span class="gm3-ripple"></span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+              <path d="${item.icon}"></path>
+            </svg>
+          </span>
+          <span class="nav-label-expanded">${item.label}</span>
+          <span class="gm3-focus-ring"></span>
+        </div>
+        <div class="nav-label-collapsed">${item.label}</div>
+      `;
+
+      const rippleEl = link.querySelector('.gm3-ripple');
+      const ctrl = new GM3RippleController(link, rippleEl, {
+        label: `[레일] ${item.label}`,
+        onEvent: ({ type, label, detail }) => pushLog(type, label, detail),
+      });
+      allControllers.push(ctrl);
+
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        selectMenu(item.id, 'nav');
+      });
+
+      // Roving tabindex with ArrowUp / ArrowDown (WAI-ARIA menubar pattern)
+      link.addEventListener('keydown', (e) => {
+        const idx = MENU_ITEMS.findIndex((m) => m.id === item.id);
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          const next = MENU_ITEMS[(idx + 1) % MENU_ITEMS.length];
+          navElements.get(next.id)?.focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          const prev = MENU_ITEMS[(idx - 1 + MENU_ITEMS.length) % MENU_ITEMS.length];
+          navElements.get(prev.id)?.focus();
+        }
+      });
+
+      wrapper.appendChild(link);
+      navListEl.appendChild(wrapper);
+      navElements.set(item.id, link);
+    });
+
+    // Build Main Home Segmented Stack Cards
+    MENU_ITEMS.filter((m) => m.inStack).forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'stack-row';
+
+      const card = document.createElement('a');
+      card.href = `#${item.id}`;
+      card.className = 'stack-card';
+      card.innerHTML = `
+        <span class="gm3-ripple"></span>
+        <span class="stack-card-icon" style="color:${item.color};background:${item.bg}" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path d="${item.icon}"></path>
+          </svg>
+        </span>
+        <div class="stack-card-body">
+          <div class="stack-card-title">${item.label}</div>
+          <div class="stack-card-desc">${item.desc}</div>
+        </div>
+        <span class="stack-card-arrow" aria-hidden="true">›</span>
+      `;
+
+      const rippleEl = card.querySelector('.gm3-ripple');
+      const ctrl = new GM3RippleController(card, rippleEl, {
+        label: `[카드] ${item.label}`,
+        onEvent: ({ type, label, detail }) => pushLog(type, label, detail),
+      });
+      allControllers.push(ctrl);
+
+      card.addEventListener('click', (e) => {
+        e.preventDefault();
+        selectMenu(item.id, 'card');
+      });
+
+      row.appendChild(card);
+      stackListEl.appendChild(row);
+    });
+
+    // Attach GM3 Ripple to topbar toggle buttons too
+    document.querySelectorAll('.ctrl-btn').forEach((btn) => {
+      const rippleEl = btn.querySelector('.gm3-ripple');
+      if (rippleEl) {
+        new GM3RippleController(btn, rippleEl);
+      }
+    });
+
+    // Topbar Interactive Controls
+    const navRail = document.getElementById('navRail');
+    const btnRailToggle = document.getElementById('btnRailToggle');
+    btnRailToggle.addEventListener('click', () => {
+      const collapsed = navRail.classList.toggle('is-collapsed');
+      btnRailToggle.setAttribute('aria-pressed', String(collapsed));
+      btnRailToggle.querySelector('span:last-child').textContent = collapsed ? '레일 확장' : '레일 축소';
+    });
+
+    const btnSlowMo = document.getElementById('btnSlowMo');
+    btnSlowMo.addEventListener('click', () => {
+      const on = btnSlowMo.getAttribute('aria-pressed') !== 'true';
+      btnSlowMo.setAttribute('aria-pressed', String(on));
+      document.documentElement.style.setProperty('--demo-speed', on ? '4' : '1');
+    });
+
+    const btnShapeMorph = document.getElementById('btnShapeMorph');
+    btnShapeMorph.addEventListener('click', () => {
+      const on = document.body.dataset.shapeMorph !== 'on';
+      document.body.dataset.shapeMorph = on ? 'on' : 'off';
+      btnShapeMorph.setAttribute('aria-pressed', String(on));
+    });
+
+    const btnXray = document.getElementById('btnXray');
+    btnXray.addEventListener('click', () => {
+      const on = document.body.dataset.xray !== 'on';
+      document.body.dataset.xray = on ? 'on' : 'off';
+      btnXray.setAttribute('aria-pressed', String(on));
+    });
+
+    const btnMultiTouch = document.getElementById('btnMultiTouch');
+    btnMultiTouch.addEventListener('click', () => {
+      const on = document.body.dataset.multitouchLock !== 'on';
+      document.body.dataset.multitouchLock = on ? 'on' : 'off';
+      btnMultiTouch.setAttribute('aria-pressed', String(on));
+    });
+
+    const btnDark = document.getElementById('btnDark');
+    btnDark.addEventListener('click', () => {
+      const dark = document.body.dataset.theme !== 'dark';
+      document.body.dataset.theme = dark ? 'dark' : 'light';
+      btnDark.setAttribute('aria-pressed', String(dark));
+    });
+
+    updateInspectorStates();
+  </script>
+</body>
+</html>
